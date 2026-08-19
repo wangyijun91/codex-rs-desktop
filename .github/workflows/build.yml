@@ -1,0 +1,69 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-14
+          - name: Linux
+            os: ubuntu-22.04
+          - name: Windows
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust 1.95.0
+        run: rustup toolchain install 1.95.0 --profile minimal
+
+      - name: Select Rust 1.95.0
+        run: rustup override set 1.95.0
+        working-directory: vendor/codex-rs
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/codex-rs -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check TypeScript
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Check Rust runtime
+        run: pnpm runtime:check
+
+      - name: Build native desktop package
+        run: pnpm build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-desktop-${{ runner.os }}-${{ runner.arch }}
+          path: release/*
+          if-no-files-found: error

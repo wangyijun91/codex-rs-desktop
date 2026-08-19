@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+playwright-report/
+test-results/
+runtime/bin/
+*.log
+.DS_Store
